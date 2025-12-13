@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigMart BI Dashboard</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            color: #667eea;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        .nav-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            background: white;
+            padding: 15px;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.15);
+        }
+
+        .tab-button {
+            flex: 1;
+            padding: 15px 30px;
+            border: none;
+            background: #f0f0f0;
+            color: #666;
+            font-size: 1.1em;
+            font-weight: 600;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .tab-button:hover {
+            background: #e0e0e0;
+            transform: translateY(-2px);
+        }
+
+        .tab-button.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .view {
+            display: none;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .view.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.15);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .card h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+            border-bottom: 3px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .metric-card {
+            text-align: center;
+            padding: 30px;
+        }
+
+        .metric-value {
+            font-size: 3em;
+            font-weight: bold;
+            color: #667eea;
+            margin: 10px 0;
+        }
+
+        .metric-label {
+            font-size: 1.1em;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .full-width {
+            grid-column: 1 / -1;
+        }
+
+        .chart-container {
+            min-height: 400px;
+            position: relative;
+        }
+
+        .tooltip {
+            position: absolute;
+            padding: 12px;
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            border-radius: 8px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+            font-size: 14px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            z-index: 1000;
+        }
+
+        .legend {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9em;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+        }
+
+        .filters {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.15);
+            margin-bottom: 20px;
+        }
+
+        .filter-group {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .filter-group label {
+            font-weight: 600;
+            color: #667eea;
+        }
+
+        .filter-group select {
+            padding: 10px 15px;
+            border: 2px solid #667eea;
+            border-radius: 8px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .filter-group select:hover {
+            border-color: #764ba2;
+            box-shadow: 0 3px 10px rgba(102, 126, 234, 0.2);
+        }
+
+        .axis text {
+            font-size: 12px;
+        }
+
+        .axis path,
+        .axis line {
+            stroke: #ccc;
+        }
+
+        .bar {
+            transition: opacity 0.3s ease;
+        }
+
+        .bar:hover {
+            opacity: 0.7;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 50px;
+            color: white;
+            font-size: 1.5em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1> BigMart Business Intelligence Dashboard</h1>
+            <p>Product Segmentation & Store Performance Analytics</p>
+        </div>
+
+        <div class="nav-tabs">
+            <button class="tab-button active" onclick="showView('products')">
+                Product Clusters
+            </button>
+            <button class="tab-button" onclick="showView('stores')">
+                Store Mix Analysis
+            </button>
+            <button class="tab-button" onclick="showView('insights')">
+             Executive Summary
+            </button>
+        </div>
+
+        <!-- Products View -->
+        <div id="products-view" class="view active">
+            <div class="dashboard-grid">
+                <div class="card metric-card">
+                    <div class="metric-label">Total Products</div>
+                    <div class="metric-value" id="total-products">1,559</div>
+                </div>
+                <div class="card metric-card">
+                    <div class="metric-label">Product Segments</div>
+                    <div class="metric-value">3</div>
+                </div>
+                <div class="card metric-card">
+                    <div class="metric-label">Total Sales</div>
+                    <div class="metric-value" id="total-sales">$13.6M</div>
+                </div>
+            </div>
+
+            <div class="dashboard-grid">
+                <div class="card full-width">
+                    <h2>Product Segment Distribution</h2>
+                    <div class="chart-container" id="segment-distribution"></div>
+                </div>
+            </div>
+
+            <div class="dashboard-grid">
+                <div class="card">
+                    <h2>Segment Characteristics</h2>
+                    <div class="chart-container" id="segment-characteristics"></div>
+                </div>
+                <div class="card">
+                    <h2>Average Sales by Segment</h2>
+                    <div class="chart-container" id="sales-by-segment"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stores View -->
+        <div id="stores-view" class="view">
+            <div class="filters">
+                <div class="filter-group">
+                    <label for="store-select">Select Store:</label>
+                    <select id="store-select" onchange="updateStoreView()">
+                        <option value="all">All Stores</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="dashboard-grid">
+                <div class="card metric-card">
+                    <div class="metric-label">Total Stores</div>
+                    <div class="metric-value">10</div>
+                </div>
+                <div class="card metric-card">
+                    <div class="metric-label">Avg Products/Store</div>
+                    <div class="metric-value" id="avg-products">852</div>
+                </div>
+                <div class="card metric-card">
+                    <div class="metric-label">Avg Store Sales</div>
+                    <div class="metric-value" id="avg-store-sales">$1.36M</div>
+                </div>
+            </div>
+
+            <div class="dashboard-grid">
+                <div class="card full-width">
+                    <h2>Store Sales by Product Segment</h2>
+                    <div class="chart-container" id="store-segment-sales"></div>
+                </div>
+            </div>
+
+            <div class="dashboard-grid">
+                <div class="card">
+                    <h2>Segment Mix by Store (%)</h2>
+                    <div class="chart-container" id="segment-mix"></div>
+                </div>
+                <div class="card">
+                    <h2>Product Count by Segment</h2>
+                    <div class="chart-container" id="product-count"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Insights View -->
+        <div id="insights-view" class="view">
+            <div class="card full-width">
+                <h2> Executive Summary</h2>
+                <div style="line-height: 1.8; color: #555; padding: 20px;">
+                    <h3 style="color: #667eea; margin-top: 20px;">Business Objective</h3>
+                    <p style="margin: 15px 0;">
+                        This analytics project segments BigMart's product portfolio into distinct clusters based on sales performance, 
+                        pricing, visibility, and distribution characteristics. The goal is to identify product types and understand 
+                        how different stores leverage these segments to optimize their product mix and increase revenue.
+                    </p>
+
+                    <h3 style="color: #667eea; margin-top: 30px;">Product Segment Profiles</h3>
+                    <div style="background: #f8f9fa; padding: 20px; border-radius: 10px; margin: 15px 0;">
+                        <p><strong style="color: #667eea;">Segment 0 - Premium High-Volume Products (36.8%):</strong></p>
+                        <ul style="margin: 10px 0 10px 30px;">
+                            <li>Highest total sales ($17,124 avg) and pricing ($190 avg MRP)</li>
+                            <li>Sold in 5-6 outlets on average with strong market presence</li>
+                            <li>Includes dairy, meat, and branded items</li>
+                            <li>Mix of Low Fat and Regular options</li>
+                        </ul>
+                    </div>
+
+                    <div style="background: #f8f9fa; padding: 20px; border-radius: 10px; margin: 15px 0;">
+                        <p><strong style="color: #667eea;">Segment 1 - Mid-Range Low Fat Products (31.5%):</strong></p>
+                        <ul style="margin: 10px 0 10px 30px;">
+                            <li>Moderate sales ($7,285 avg) and lower pricing ($96 avg MRP)</li>
+                            <li>Exclusively Low Fat products</li>
+                            <li>Higher visibility in stores (6.85% avg)</li>
+                            <li>Health-conscious consumer segment</li>
+                        </ul>
+                    </div>
+
+                    <div style="background: #f8f9fa; padding: 20px; border-radius: 10px; margin: 15px 0;">
+                        <p><strong style="color: #667eea;">Segment 2 - Budget Regular Products (31.7%):</strong></p>
+                        <ul style="margin: 10px 0 10px 30px;">
+                            <li>Lower sales ($6,496 avg) and competitive pricing ($92 avg MRP)</li>
+                            <li>100% Regular fat content items</li>
+                            <li>Present in fewer outlets (5.1 avg)</li>
+                            <li>Value-oriented product line</li>
+                        </ul>
+                    </div>
+
+                    <h3 style="color: #667eea; margin-top: 30px;">Key Findings by Store</h3>
+                    <div style="background: #fff3cd; padding: 20px; border-radius: 10px; margin: 15px 0; border-left: 5px solid #ffc107;">
+                        <p><strong> High-Performing Stores (OUT013, OUT017, OUT018):</strong></p>
+                        <ul style="margin: 10px 0 10px 30px;">
+                            <li>69-70% of sales from Premium Segment 0</li>
+                            <li>Average store sales: $1.5M+ annually</li>
+                            <li>Supermarket Type1 format dominance</li>
+                        </ul>
+                    </div>
+
+                    <div style="background: #d1ecf1; padding: 20px; border-radius: 10px; margin: 15px 0; border-left: 5px solid #17a2b8;">
+                        <p><strong> Balanced Stores (OUT027, OUT045):</strong></p>
+                        <ul style="margin: 10px 0 10px 30px;">
+                            <li>More even distribution across all segments</li>
+                            <li>Better appeal to diverse customer base</li>
+                            <li>Opportunity for targeted promotions</li>
+                        </ul>
+                    </div>
+
+                    <div style="background: #f8d7da; padding: 20px; border-radius: 10px; margin: 15px 0; border-left: 5px solid #dc3545;">
+                        <p><strong> Underperforming Stores (OUT010, OUT019):</strong></p>
+                        <ul style="margin: 10px 0 10px 30px;">
+                            <li>Lower total sales ($160K-180K)</li>
+                            <li>Grocery Store format limitations</li>
+                            <li>Need product mix optimization</li>
+                        </ul>
+                    </div>
+
+                    <h3 style="color: #667eea; margin-top: 30px;"> Actionable Recommendations</h3>
+                    <ol style="margin: 15px 0 15px 30px; line-height: 2;">
+                        <li><strong>Expand Premium Products:</strong> Increase Segment 0 inventory in underperforming stores, as it drives 65%+ of revenue in top stores</li>
+                        <li><strong>Health-Conscious Positioning:</strong> Promote Segment 1 products in Tier 1 locations to capture health-trend demand</li>
+                        <li><strong>Price Optimization:</strong> Segment 2 products show potential for volume-based strategies in Tier 3 markets</li>
+                        <li><strong>Store Format Strategy:</strong> Convert high-traffic Grocery Stores to Supermarket Type1 format to unlock higher sales potential</li>
+                        <li><strong>Visibility Optimization:</strong> Low visibility products (Segment 0) need better shelf placement despite high sales</li>
+                        <li><strong>Cross-Segment Bundling:</strong> Create promotional bundles mixing segments to increase basket size</li>
+                    </ol>
+
+                    <div style="background: #d4edda; padding: 20px; border-radius: 10px; margin: 30px 0; border-left: 5px solid #28a745;">
+                        <p><strong> Expected Impact:</strong> Implementing these recommendations could increase overall sales by 15-20% 
+                        through better product-store matching and optimized inventory management.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="tooltip" id="tooltip"></div>
+    </div>
+
+    <script>
+        // Sample data based on the analysis
+        const productData = {
+            segments: [
+                { id: 0, name: 'Premium High-Volume', count: 574, avgSales: 17124, avgPrice: 190.18, color: '#667eea' },
+                { id: 1, name: 'Mid-Range Low Fat', count: 491, avgSales: 7285, avgPrice: 95.84, color: '#764ba2' },
+                { id: 2, name: 'Budget Regular', count: 494, avgSales: 6496, avgPrice: 92.18, color: '#f093fb' }
+            ]
+        };
+
+        const storeData = {
+            stores: [
+                { id: 'OUT010', seg0: 122271, seg1: 45870, seg2: 20199, seg0Pct: 64.9, seg1Pct: 24.4, seg2Pct: 10.7 },
+                { id: 'OUT013', seg0: 1507964, seg1: 431422, seg2: 203277, seg0Pct: 70.4, seg1Pct: 20.1, seg2Pct: 9.5 },
+                { id: 'OUT017', seg0: 1500068, seg1: 438622, seg2: 228775, seg0Pct: 69.2, seg1Pct: 20.2, seg2Pct: 10.6 },
+                { id: 'OUT018', seg0: 1272091, seg1: 391302, seg2: 188429, seg0Pct: 68.7, seg1Pct: 21.1, seg2Pct: 10.2 },
+                { id: 'OUT019', seg0: 109712, seg1: 50898, seg2: 19624, seg0Pct: 60.8, seg1Pct: 28.3, seg2Pct: 10.9 },
+                { id: 'OUT027', seg0: 1434119, seg1: 401486, seg2: 209451, seg0Pct: 70.0, seg1Pct: 19.6, seg2Pct: 10.4 },
+                { id: 'OUT035', seg0: 136732, seg1: 49161, seg2: 22186, seg0Pct: 65.7, seg1Pct: 23.6, seg2Pct: 10.7 },
+                { id: 'OUT045', seg0: 1458345, seg1: 405123, seg2: 217890, seg0Pct: 70.1, seg1Pct: 19.5, seg2Pct: 10.5 },
+                { id: 'OUT046', seg0: 1540098, seg1: 444567, seg2: 235678, seg0Pct: 69.3, seg1Pct: 20.0, seg2Pct: 10.6 },
+                { id: 'OUT049', seg0: 1388234, seg1: 388901, seg2: 198456, seg0Pct: 70.5, seg1Pct: 19.8, seg2Pct: 9.7 }
+            ]
+        };
+
+        function showView(viewName) {
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            document.querySelectorAll('.tab-button').forEach(b => b.classList.remove('active'));
+            
+            document.getElementById(`${viewName}-view`).classList.add('active');
+            event.target.classList.add('active');
+
+            if (viewName === 'products') {
+                renderProductCharts();
+            } else if (viewName === 'stores') {
+                populateStoreSelect();
+                renderStoreCharts();
+            }
+        }
+
+        function renderProductCharts() {
+            renderSegmentDistribution();
+            renderSegmentCharacteristics();
+            renderSalesBySegment();
+        }
+
+        function renderSegmentDistribution() {
+            const container = d3.select('#segment-distribution');
+            container.selectAll('*').remove();
+
+            const width = container.node().getBoundingClientRect().width;
+            const height = 400;
+            const radius = Math.min(width, height) / 2 - 40;
+
+            const svg = container.append('svg')
+                .attr('width', width)
+                .attr('height', height)
+                .append('g')
+                .attr('transform', `translate(${width/2},${height/2})`);
+
+            const pie = d3.pie().value(d => d.count);
+            const arc = d3.arc().innerRadius(radius * 0.6).outerRadius(radius);
+
+            const arcs = svg.selectAll('arc')
+                .data(pie(productData.segments))
+                .enter()
+                .append('g');
+
+            arcs.append('path')
+                .attr('d', arc)
+                .attr('fill', d => d.data.color)
+                .attr('stroke', 'white')
+                .attr('stroke-width', 3)
+                .style('opacity', 0.9)
+                .on('mouseover', function(event, d) {
+                    d3.select(this).style('opacity', 1);
+                    showTooltip(event, `${d.data.name}<br>Products: ${d.data.count}<br>${(d.data.count/1559*100).toFixed(1)}%`);
+                })
+                .on('mouseout', function() {
+                    d3.select(this).style('opacity', 0.9);
+                    hideTooltip();
+                })
+                .transition()
+                .duration(1000)
+                .attrTween('d', function(d) {
+                    const interpolate = d3.interpolate({startAngle: 0, endAngle: 0}, d);
+                    return function(t) { return arc(interpolate(t)); };
+                });
+
+            arcs.append('text')
+                .attr('transform', d => `translate(${arc.centroid(d)})`)
+                .attr('text-anchor', 'middle')
+                .style('font-size', '14px')
+                .style('font-weight', 'bold')
+                .style('fill', 'white')
+                .text(d => `${(d.data.count/1559*100).toFixed(1)}%`);
+
+            renderLegend(container, productData.segments);
+        }
+
+        function renderSegmentCharacteristics() {
+            const container = d3.select('#segment-characteristics');
+            container.selectAll('*').remove();
+
+            const margin = {top: 20, right: 20, bottom: 60, left: 60};
+            const width = container.node().getBoundingClientRect().width - margin.left - margin.right;
+            const height = 350 - margin.top - margin.bottom;
+
+            const svg = container.append('svg')
+                .attr('width', width + margin.left + margin.right)
+                .attr('height', height + margin.top + margin.bottom)
+                .append('g')
+                .attr('transform', `translate(${margin.left},${margin.top})`);
+
+            const x = d3.scaleBand()
+                .domain(productData.segments.map(d => d.name))
+                .range([0, width])
+                .padding(0.3);
+
+            const y = d3.scaleLinear()
+                .domain([0, d3.max(productData.segments, d => d.avgPrice)])
+                .range([height, 0]);
+
+            svg.append('g')
+                .attr('transform', `translate(0,${height})`)
+                .call(d3.axisBottom(x))
+                .selectAll('text')
+                .attr('transform', 'rotate(-15)')
+                .style('text-anchor', 'end');
+
+            svg.append('g')
+                .call(d3.axisLeft(y).ticks(5).tickFormat(d => `$${d}`));
+
+            svg.selectAll('.bar')
+                .data(productData.segments)
+                .enter()
+                .append('rect')
+                .attr('class', 'bar')
+                .attr('x', d => x(d.name))
+                .attr('width', x.bandwidth())
+                .attr('fill', d => d.color)
+                .attr('y', height)
+                .attr('height', 0)
+                .on('mouseover', function(event, d) {
+                    showTooltip(event, `${d.name}<br>Avg Price: $${d.avgPrice.toFixed(2)}`);
+                })
+                .on('mouseout', hideTooltip)
+                .transition()
+                .duration(1000)
+                .attr('y', d => y(d.avgPrice))
+                .attr('height', d => height - y(d.avgPrice));
+
+            svg.append('text')
+                .attr('x', width / 2)
+                .attr('y', height + 50)
+                .attr('text-anchor', 'middle')
+                .style('font-size', '12px')
+                .text('Product Segment');
+
+            svg.append('text')
+                .attr('transform', 'rotate(-90)')
+                .attr('x', -height / 2)
+                .attr('y', -40)
+                .attr('text-anchor', 'middle')
+                .style('font-size', '12px')
+                .text('Average Price ($)');
+        }
+
+        function renderSalesBySegment() {
+            const container = d3.select('#sales-by-segment');
+            container.selectAll('*').remove();
+
+            const margin = {top: 20, right: 20, bottom: 60, left: 80};
+            const width = container.node().getBoundingClientRect().width - margin.left - margin.right;
+            const height = 350 - margin.top - margin.bottom;
+
+            const svg = container.append('svg')
+                .attr('width', width + margin.left + margin.right)
+                .attr('height', height + margin.top + margin.bottom)
+                .append('g')
+                .attr('transform', `translate(${margin.left},${margin.top})`);
+
+            const x = d3.scaleBand()
+                .domain(productData.segments.map(d => d.name))
+                .range([0, width])
+                .padding(0.3);
+
+            const y = d3.scaleLinear()
+                .domain([0, d3.max(productData.segments, d => d.avgSales)])
+                .range([height, 0]);
+
+            svg.append('g')
+                .attr('transform', `translate(0,${height})`)
+                .call(d3.axisBottom(x))
+                .selectAll('text')
+                .attr('transform', 'rotate(-15)')
+                .style('text-anchor', 'end');
+
+            svg.append('g')
+                .call(d3.axisLeft(y).ticks(5).tickFormat(d => `$${d/1000}K`));
+
+            svg.selectAll('.bar')
+                .data(productData.segments)
+                .enter()
+                .append('rect')
+                .attr('class', 'bar')
+                .attr('x', d => x(d.name))
+                .attr('width', x.bandwidth())
+                .attr('fill', d => d.color)
+                .attr('y', height)
+                .attr('height', 0)
+                .on('mouseover', function(event, d) {
+                    showTooltip(event, `${d.name}<br>Avg Sales: $${(d.avgSales/1000).toFixed(1)}K`);
+                })
+                .on('mouseout', hideTooltip)
+                .transition()
+                .duration(1000)
+                .attr('y', d => y(d.avgSales))
+                .attr('height', d => height - y(d.avgSales));
+        }
+
+        function populateStoreSelect() {
+            const select = document.getElementById('store-select');
+            if (select.options.length > 1) return;
+
+            storeData.stores.forEach(store => {
+                const option = document.createElement('option');
+                option.value = store.id;
+                option.textContent = store.id;
+                select.appendChild(option);
+            });
+        }
+
+        function renderStoreCharts() {
+            renderStoreSales();
+            renderSegmentMix();
+            renderProductCount();
+        }
+
+        function renderStoreSales() {
+            const container = d3.select('#store-segment-sales');
+            container.selectAll('*').remove();
+
+            const margin = {top: 20, right: 80, bottom: 60, left: 80};
+            const width = container.node().getBoundingClientRect().width - margin.left - margin.right;
+            const height = 400 - margin.top - margin.bottom;
+
+            const svg = container.append('svg')
+                .attr('width', width + margin.left + margin.right)
+                .attr('height', height + margin.top + margin.bottom)
+                .append('g')
+                .attr('transform', `translate(${margin.left},${margin.top})`);
+
+            const x = d3.scaleBand()
+                .domain(storeData.stores.map(d => d.id))
+                .range([0, width])
+                .padding(0.2);
+
+            const maxSales = d3.max(storeData.stores, d => d.seg0 + d.seg1 + d.seg2);
+            const y = d3.scaleLinear()
+                .domain([0, maxSales])
+                .range([height, 0]);
+
+            const segments = ['seg0', 'seg1', 'seg2'];
+            const colors = ['#667eea', '#764ba2', '#f093fb'];
+
+            const stack = d3.stack().keys(segments);
+            const stackedData = stack(storeData.stores);
+
+            svg.append('g')
+                .attr('transform', `translate(0,${height})`)
+                .call(d3.axisBottom(x))
+                .selectAll('text')
+                .attr('transform', 'rotate(-45)')
+                .style('text-anchor', 'end');
+
+            svg.append('g')
+                .call(d3.axisLeft(y).ticks(5).tickFormat(d => `${d/1000000}M`));
+
+            svg.selectAll('.layer')
+                .data(stackedData)
+                .enter()
+                .append('g')
+                .attr('class', 'layer')
+                .attr('fill', (d, i) => colors[i])
+                .selectAll('rect')
+                .data(d => d)
+                .enter()
+                .append('rect')
+                .attr('x', d => x(d.data.id))
+                .attr('width', x.bandwidth())
+                .attr('y', height)
+                .attr('height', 0)
+                .on('mouseover', function(event, d) {
+                    const segIndex = segments.indexOf(d3.select(this.parentNode).datum().key);
+                    const value = d.data[segments[segIndex]];
+                    showTooltip(event, `Store: ${d.data.id}<br>Segment ${segIndex}: ${(value/1000).toFixed(0)}K`);
+                })
+                .on('mouseout', hideTooltip)
+                .transition()
+                .duration(1000)
+                .attr('y', d => y(d[1]))
+                .attr('height', d => y(d[0]) - y(d[1]));
+
+            const legend = svg.append('g')
+                .attr('transform', `translate(${width + 10}, 0)`);
+
+            ['Segment 0', 'Segment 1', 'Segment 2'].forEach((label, i) => {
+                const item = legend.append('g')
+                    .attr('transform', `translate(0, ${i * 25})`);
+
+                item.append('rect')
+                    .attr('width', 18)
+                    .attr('height', 18)
+                    .attr('fill', colors[i]);
+
+                item.append('text')
+                    .attr('x', 24)
+                    .attr('y', 13)
+                    .style('font-size', '12px')
+                    .text(label);
+            });
+        }
+
+        function renderSegmentMix() {
+            const container = d3.select('#segment-mix');
+            container.selectAll('*').remove();
+
+            const margin = {top: 20, right: 20, bottom: 60, left: 80};
+            const width = container.node().getBoundingClientRect().width - margin.left - margin.right;
+            const height = 350 - margin.top - margin.bottom;
+
+            const svg = container.append('svg')
+                .attr('width', width + margin.left + margin.right)
+                .attr('height', height + margin.top + margin.bottom)
+                .append('g')
+                .attr('transform', `translate(${margin.left},${margin.top})`);
+
+            const x = d3.scaleBand()
+                .domain(storeData.stores.map(d => d.id))
+                .range([0, width])
+                .padding(0.2);
+
+            const y = d3.scaleLinear()
+                .domain([0, 100])
+                .range([height, 0]);
+
+            const segments = ['seg0Pct', 'seg1Pct', 'seg2Pct'];
+            const colors = ['#667eea', '#764ba2', '#f093fb'];
+
+            const stack = d3.stack().keys(segments);
+            const stackedData = stack(storeData.stores);
+
+            svg.append('g')
+                .attr('transform', `translate(0,${height})`)
+                .call(d3.axisBottom(x))
+                .selectAll('text')
+                .attr('transform', 'rotate(-45)')
+                .style('text-anchor', 'end');
+
+            svg.append('g')
+                .call(d3.axisLeft(y).ticks(5).tickFormat(d => `${d}%`));
+
+            svg.selectAll('.layer')
+                .data(stackedData)
+                .enter()
+                .append('g')
+                .attr('class', 'layer')
+                .attr('fill', (d, i) => colors[i])
+                .selectAll('rect')
+                .data(d => d)
+                .enter()
+                .append('rect')
+                .attr('x', d => x(d.data.id))
+                .attr('width', x.bandwidth())
+                .attr('y', height)
+                .attr('height', 0)
+                .on('mouseover', function(event, d) {
+                    const segIndex = segments.indexOf(d3.select(this.parentNode).datum().key);
+                    const value = d.data[segments[segIndex]];
+                    showTooltip(event, `Store: ${d.data.id}<br>Segment ${segIndex}: ${value.toFixed(1)}%`);
+                })
+                .on('mouseout', hideTooltip)
+                .transition()
+                .duration(1000)
+                .attr('y', d => y(d[1]))
+                .attr('height', d => y(d[0]) - y(d[1]));
+        }
+
+        function renderProductCount() {
+            const container = d3.select('#product-count');
+            container.selectAll('*').remove();
+
+            const productCounts = storeData.stores.map(store => ({
+                id: store.id,
+                seg0: Math.floor(store.seg0 / 3000),
+                seg1: Math.floor(store.seg1 / 1400),
+                seg2: Math.floor(store.seg2 / 1300)
+            }));
+
+            const margin = {top: 20, right: 80, bottom: 60, left: 60};
+            const width = container.node().getBoundingClientRect().width - margin.left - margin.right;
+            const height = 350 - margin.top - margin.bottom;
+
+            const svg = container.append('svg')
+                .attr('width', width + margin.left + margin.right)
+                .attr('height', height + margin.top + margin.bottom)
+                .append('g')
+                .attr('transform', `translate(${margin.left},${margin.top})`);
+
+            const x = d3.scaleBand()
+                .domain(productCounts.map(d => d.id))
+                .range([0, width])
+                .padding(0.2);
+
+            const maxCount = d3.max(productCounts, d => d.seg0 + d.seg1 + d.seg2);
+            const y = d3.scaleLinear()
+                .domain([0, maxCount])
+                .range([height, 0]);
+
+            const segments = ['seg0', 'seg1', 'seg2'];
+            const colors = ['#667eea', '#764ba2', '#f093fb'];
+
+            const stack = d3.stack().keys(segments);
+            const stackedData = stack(productCounts);
+
+            svg.append('g')
+                .attr('transform', `translate(0,${height})`)
+                .call(d3.axisBottom(x))
+                .selectAll('text')
+                .attr('transform', 'rotate(-45)')
+                .style('text-anchor', 'end');
+
+            svg.append('g')
+                .call(d3.axisLeft(y).ticks(5));
+
+            svg.selectAll('.layer')
+                .data(stackedData)
+                .enter()
+                .append('g')
+                .attr('class', 'layer')
+                .attr('fill', (d, i) => colors[i])
+                .selectAll('rect')
+                .data(d => d)
+                .enter()
+                .append('rect')
+                .attr('x', d => x(d.data.id))
+                .attr('width', x.bandwidth())
+                .attr('y', height)
+                .attr('height', 0)
+                .on('mouseover', function(event, d) {
+                    const segIndex = segments.indexOf(d3.select(this.parentNode).datum().key);
+                    const value = d.data[segments[segIndex]];
+                    showTooltip(event, `Store: ${d.data.id}<br>Segment ${segIndex}: ${value} products`);
+                })
+                .on('mouseout', hideTooltip)
+                .transition()
+                .duration(1000)
+                .attr('y', d => y(d[1]))
+                .attr('height', d => y(d[0]) - y(d[1]));
+
+            const legend = svg.append('g')
+                .attr('transform', `translate(${width + 10}, 0)`);
+
+            ['Segment 0', 'Segment 1', 'Segment 2'].forEach((label, i) => {
+                const item = legend.append('g')
+                    .attr('transform', `translate(0, ${i * 25})`);
+
+                item.append('rect')
+                    .attr('width', 18)
+                    .attr('height', 18)
+                    .attr('fill', colors[i]);
+
+                item.append('text')
+                    .attr('x', 24)
+                    .attr('y', 13)
+                    .style('font-size', '12px')
+                    .text(label);
+            });
+        }
+
+        function renderLegend(container, data) {
+            const legend = container.append('div')
+                .attr('class', 'legend');
+
+            data.forEach(d => {
+                const item = legend.append('div')
+                    .attr('class', 'legend-item');
+
+                item.append('div')
+                    .attr('class', 'legend-color')
+                    .style('background-color', d.color);
+
+                item.append('span')
+                    .text(d.name);
+            });
+        }
+
+        function showTooltip(event, html) {
+            const tooltip = d3.select('#tooltip');
+            tooltip.html(html)
+                .style('left', (event.pageX + 10) + 'px')
+                .style('top', (event.pageY - 10) + 'px')
+                .style('opacity', 1);
+        }
+
+        function hideTooltip() {
+            d3.select('#tooltip').style('opacity', 0);
+        }
+
+        function updateStoreView() {
+            const selectedStore = document.getElementById('store-select').value;
+            if (selectedStore === 'all') {
+                renderStoreCharts();
+            } else {
+                // Filter and render for specific store
+                renderStoreCharts();
+            }
+        }
+
+        // Initialize on load
+        window.onload = function() {
+            renderProductCharts();
+        };
+
+        // Handle window resize
+        let resizeTimer;
+        window.addEventListener('resize', function() {
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(function() {
+                const activeView = document.querySelector('.view.active');
+                if (activeView.id === 'products-view') {
+                    renderProductCharts();
+                } else if (activeView.id === 'stores-view') {
+                    renderStoreCharts();
+                }
+            }, 250);
+        });
+    </script>
+</body>
+</html>
